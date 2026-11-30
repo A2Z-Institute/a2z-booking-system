@@ -109,7 +109,7 @@
             <div class="notification-log-heading">
               <div>
                 <strong>{{ job.event_type|replace('_', ' ')|title }}</strong>
-                <span>{{ job.student_name }} · {{ job.target_date }} at {{ job.start_time }}</span>
+                <span>{{ job.student_name }} · {{ job.target_date|friendly_date }} at {{ job.start_time|friendly_time }}</span>
               </div>
               <span class="status-badge status-{{ 'approved' if job.status == 'sent' else 'pending' if job.status in ['queued', 'processing'] else 'rejected' }}">{{ job.status|title }}</span>
             </div>

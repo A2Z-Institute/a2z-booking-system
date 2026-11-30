@@ -147,8 +147,8 @@
         {% set status_key = booking.validation_status|lower|replace(' ', '-') %}
         <article class="timeline-record">
           <div class="timeline-date">
-            <time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time>
-            <span>{{ booking.start_time }}–{{ booking.end_time }}</span>
+            <time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time>
+            <span>{{ booking.start_time|friendly_time }}–{{ booking.end_time|friendly_time }}</span>
           </div>
           <div class="timeline-copy">
             <div class="timeline-heading">
@@ -208,8 +208,8 @@
         {% set status_key = booking.validation_status|lower|replace(' ', '-') %}
         <article class="timeline-record">
           <div class="timeline-date">
-            <time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time>
-            <span>{{ booking.start_time }}–{{ booking.end_time }}</span>
+            <time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time>
+            <span>{{ booking.start_time|friendly_time }}–{{ booking.end_time|friendly_time }}</span>
           </div>
           <div class="timeline-copy">
             <div class="timeline-heading">
@@ -256,7 +256,7 @@
     <div class="intake-history">
       {% for booking_id, values in intake_values|groupby('booking_id') %}
         <article>
-          <h3>{{ values[0].service_name }} · <time datetime="{{ values[0].target_date }}" data-format-date>{{ values[0].target_date }}</time></h3>
+          <h3>{{ values[0].service_name }} · <time datetime="{{ values[0].target_date }}" data-format-date>{{ values[0].target_date|friendly_date }}</time></h3>
           <dl class="profile-definition-list">
             {% for value in values %}
               <div>

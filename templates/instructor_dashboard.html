@@ -14,7 +14,7 @@
     <p class="lead">Review student requests, keep your bookable hours current, and prepare for every practical session.</p>
   </div>
   <div class="page-actions">
-    {% if today %}<span class="date-pill"><time datetime="{{ today }}" data-format-date>{{ today }}</time></span>{% endif %}
+    {% if today %}<span class="date-pill"><time datetime="{{ today }}" data-format-date>{{ today|friendly_date }}</time></span>{% endif %}
     <a class="button button-secondary" href="{{ url_for('instructor_students') }}">Assigned students</a>
     <a class="button button-primary" href="{{ url_for('instructor_availability') }}">Manage availability</a>
   </div>
@@ -81,9 +81,9 @@
               <dl class="meta-grid">
                 <div>
                   <dt>Date</dt>
-                  <dd><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time></dd>
+                  <dd><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time></dd>
                 </div>
-                <div><dt>Time</dt><dd>{{ booking.start_time }}–{{ booking.end_time }}</dd></div>
+                <div><dt>Time</dt><dd>{{ booking.start_time|friendly_time }}–{{ booking.end_time|friendly_time }}</dd></div>
                 <div><dt>Training</dt><dd>{{ booking.machine_code|default(booking.machine_category|default('Practical training')) }}</dd></div>
                 <div><dt>Contact</dt><dd>{{ booking.mobile_number|default('On student record', true) }}</dd></div>
               </dl>
@@ -126,10 +126,10 @@
         <ol class="schedule-list">
           {% for booking in schedule_list %}
             <li class="schedule-item schedule-item-stacked">
-              <div class="schedule-time">{{ booking.start_time }}<br><span class="text-muted">{{ booking.end_time }}</span></div>
+              <div class="schedule-time">{{ booking.start_time|friendly_time }}<br><span class="text-muted">{{ booking.end_time|friendly_time }}</span></div>
               <div class="schedule-detail">
                 <strong>{{ booking.student_name|default('Student') }}</strong>
-                <span><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time></span>
+                <span><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time></span>
                 <span>{{ booking.machine_code|default(booking.machine_category|default('Practical training')) }}</span>
                 {% if booking.target_date < today or (booking.target_date == today and booking.end_time <= current_time) %}
                   <div class="attendance-actions" aria-label="Record attendance for {{ booking.student_name }}">

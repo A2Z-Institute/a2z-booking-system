@@ -470,7 +470,7 @@ def shared_template_context():
 @app.template_filter("friendly_date")
 def friendly_date(value):
     try:
-        return date.fromisoformat(str(value)).strftime("%a, %d %b %Y")
+        return date.fromisoformat(str(value)).strftime("%d/%m/%Y")
     except (TypeError, ValueError):
         return value
 
@@ -478,7 +478,7 @@ def friendly_date(value):
 @app.template_filter("friendly_time")
 def friendly_time(value):
     try:
-        return datetime.strptime(value, "%H:%M").strftime("%I:%M %p").lstrip("0")
+        return datetime.strptime(str(value)[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
     except (TypeError, ValueError):
         return value
 

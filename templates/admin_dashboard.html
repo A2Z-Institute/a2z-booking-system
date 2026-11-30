@@ -14,7 +14,7 @@
     <p class="lead">Monitor booking demand, instructor decisions, and branch activity without losing sight of the students behind each request.</p>
   </div>
   <div class="page-actions">
-    {% if today %}<span class="date-pill"><time datetime="{{ today }}" data-format-date>{{ today }}</time></span>{% endif %}
+    {% if today %}<span class="date-pill"><time datetime="{{ today }}" data-format-date>{{ today|friendly_date }}</time></span>{% endif %}
     <a class="button button-primary" href="{{ url_for('admin_users') }}">Manage people</a>
   </div>
 </header>
@@ -167,7 +167,7 @@
                 </td>
                 <td>{{ booking.machine_name|default(booking.machine_code|default(booking.machine_category|default('Practical training'))) }}</td>
                 <td>
-                  <time class="cell-title" datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time>
+                  <time class="cell-title" datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time>
                   <span class="cell-detail">{{ booking.start_time|friendly_time }}–{{ booking.end_time|friendly_time }}</span>
                 </td>
                 <td>{{ booking.instructor_name|default('Unassigned') }}</td>
@@ -241,7 +241,7 @@
           <dl class="meta-grid">
             <div>
               <dt>Date</dt>
-              <dd><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date }}</time></dd>
+              <dd><time datetime="{{ booking.target_date }}" data-format-date>{{ booking.target_date|friendly_date }}</time></dd>
             </div>
             <div>
               <dt>Time</dt>

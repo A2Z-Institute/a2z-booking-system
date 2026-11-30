@@ -117,7 +117,7 @@
           <li>
             <div class="availability-period">
               <strong>{{ period.day_name }}</strong>
-              <span>{{ period.start_time }}–{{ period.end_time }}</span>
+              <span>{{ period.start_time|friendly_time }}–{{ period.end_time|friendly_time }}</span>
             </div>
             <div class="table-actions">
               <details class="inline-editor">
@@ -211,8 +211,8 @@
         {% for leave in leave_list %}
           <li>
             <div>
-              <strong><time datetime="{{ leave.target_date }}" data-format-date>{{ leave.target_date }}</time></strong>
-              <span>{{ 'Whole day' if leave.start_time == '00:00' and leave.end_time == '23:59' else leave.start_time ~ '–' ~ leave.end_time }}{% if leave.reason %} · {{ leave.reason }}{% endif %}</span>
+              <strong><time datetime="{{ leave.target_date }}" data-format-date>{{ leave.target_date|friendly_date }}</time></strong>
+              <span>{{ 'Whole day' if leave.start_time == '00:00' and leave.end_time == '23:59' else (leave.start_time|friendly_time) ~ '–' ~ (leave.end_time|friendly_time) }}{% if leave.reason %} · {{ leave.reason }}{% endif %}</span>
             </div>
             <form action="{{ url_for('instructor_time_off_delete', time_off_id=leave.id) }}" method="post">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
