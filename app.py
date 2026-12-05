@@ -6257,8 +6257,8 @@ def _class_entries(value, count=1):
     ]
 
 
-def _assert_unused_class_numbers(conn, student_id, machine_id, entries, exclude_booking_id=None):
-    """Reject reused numeric classes for a client's equipment."""
+def _assert_unused_class_numbers(conn, student_id, machine_id, instructor_id, entries, exclude_booking_id=None):
+    """Reject reused numeric classes for a client, equipment, and instructor."""
     if not student_id:
         return
     client_ids = sorted(set(_related_client_ids(conn, student_id)) | {student_id})
@@ -6274,11 +6274,12 @@ def _assert_unused_class_numbers(conn, student_id, machine_id, entries, exclude_
         f"""
         SELECT id, class_number, target_date FROM bookings
         WHERE student_user_id IN ({placeholders}) AND machine_id = ?
+          AND instructor_id = ?
           AND validation_status NOT IN ('Cancelled', 'Rejected', 'No-show', 'Absent')
           AND id <> ?
         ORDER BY target_date, id
         """,
-        (*client_ids, machine_id, exclude_booking_id or 0),
+        (*client_ids, machine_id, instructor_id, exclude_booking_id or 0),
     ).fetchall()
     used = {}
     for row in rows:
@@ -6293,7 +6294,7 @@ def _assert_unused_class_numbers(conn, student_id, machine_id, entries, exclude_
             if number in used:
                 booking = used[number]
                 raise ValueError(
-                    f"Class No. {number} is already used for this client's equipment "
+                    f"Class No. {number} is already used for this client's equipment and instructor "
                     f"in booking #{booking['id']} on {booking['target_date']}. "
                     "Choose a different class number."
                 )
@@ -6420,7 +6421,7 @@ def api_calendar_create_appointment():
                     "No duplicate appointments were created."
                 )
             if requested_status != "No-show":
-                _assert_unused_class_numbers(conn, student_id, machine_id, class_entries)
+                _assert_unused_class_numbers(conn, student_id, machine_id, instructor_id, class_entries)
             allow_admin_past = (
                 current_user.role == "admin"
                 and payload.get("allow_past_appointment") is True
@@ -6808,10 +6809,11 @@ def api_calendar_reschedule_appointment(booking_id):
                 class_number != booking["class_number"]
                 or student_id != booking["student_user_id"]
                 or machine_id != booking["machine_id"]
+                or instructor_id != booking["instructor_id"]
                 or booking["validation_status"] in {"Cancelled", "Rejected", "No-show", "Absent"}
             ):
                 _assert_unused_class_numbers(
-                    conn, student_id, machine_id, [class_number], booking_id
+                    conn, student_id, machine_id, instructor_id, [class_number], booking_id
                 )
             old_values = {
                 "date": booking["target_date"],
@@ -7188,7 +7190,7 @@ def api_calendar_instructor_status(booking_id):
         ):
             try:
                 _assert_unused_class_numbers(
-                    conn, booking["student_user_id"], booking["machine_id"],
+                    conn, booking["student_user_id"], booking["machine_id"], booking["instructor_id"],
                     [class_number], booking_id,
                 )
             except ValueError as error:
@@ -7245,7 +7247,7 @@ def api_calendar_admin_complete_cancelled(booking_id):
 
         try:
             _assert_unused_class_numbers(
-                conn, booking["student_user_id"], booking["machine_id"],
+                conn, booking["student_user_id"], booking["machine_id"], booking["instructor_id"],
                 [booking["class_number"]], booking_id,
             )
         except ValueError as error:
@@ -8051,7 +8053,7 @@ def client_appointment_class_number(client_id, booking_id):
             if class_number != booking["class_number"]:
                 if booking["validation_status"] not in {"Cancelled", "Rejected", "No-show", "Absent"}:
                     _assert_unused_class_numbers(
-                        conn, booking["student_user_id"], booking["machine_id"],
+                        conn, booking["student_user_id"], booking["machine_id"], booking["instructor_id"],
                         [class_number], booking_id,
                     )
                 updated = conn.execute(
