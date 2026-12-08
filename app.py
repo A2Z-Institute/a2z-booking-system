@@ -2223,7 +2223,7 @@ _VERIFIED_CLIENT_NAME_PHONES = {
 
 
 def _client_records_same_person(first, second):
-    """Match clients by exact normalized admission number or phone number.
+    """Match client identities without merging conflicting admission records.
 
     Staff use the phone/admission fields as the authoritative client identity.
     Phone formatting differences (+91, 91, a leading zero, spaces and symbols)
@@ -2231,12 +2231,23 @@ def _client_records_same_person(first, second):
     """
     first_identity = _client_record_identity(first)
     second_identity = _client_record_identity(second)
+    shared_phones = first_identity["phones"] & second_identity["phones"]
     if (
         first_identity["admission"]
         and first_identity["admission"] == second_identity["admission"]
     ):
+        # Admission numbers can be entered against different people. A shared
+        # admission alone cannot override different names without a matching
+        # phone. Keep their histories and canonical booking ids separate.
+        if (
+            first_identity["name"]
+            and second_identity["name"]
+            and first_identity["name"] != second_identity["name"]
+            and not shared_phones
+        ):
+            return False
         return True
-    if first_identity["phones"] & second_identity["phones"]:
+    if shared_phones:
         return True
     if first_identity["name"] != second_identity["name"]:
         return False
