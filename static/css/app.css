@@ -2637,6 +2637,21 @@ textarea:focus {
   font-size: 0.8rem;
 }
 
+.timeline-booking-tools {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.timeline-booking-tools .timeline-booking-note {
+  margin: 0;
+  padding-top: 0.5rem;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
 .timeline-copy small {
   display: block;
   margin-top: 0.45rem;
