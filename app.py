@@ -1592,9 +1592,9 @@ def _rebuild_booking_reminders(conn, booking_id):
         UPDATE notification_queue
         SET status = 'cancelled', locked_at = NULL, next_attempt_at = NULL
         WHERE booking_id = ? AND status = 'queued'
-          AND event_type LIKE 'reminder_%'
+          AND event_type LIKE ?
         """,
-        (booking_id,),
+        (booking_id, "reminder_%"),
     )
     row = conn.execute(
         """
