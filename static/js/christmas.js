@@ -38,16 +38,37 @@
     }
     ['left', 'right'].forEach(side => {
       const corner = document.createElement('span');
-      corner.className = 'a2z-christmas-corner';
+      corner.className = `a2z-christmas-corner a2z-christmas-corner-${side}`;
       corner.style[side] = '2px';
-      corner.textContent = '🌲';
+      corner.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 55"><g stroke="#28563c" stroke-width="3" stroke-linecap="round"><path d="M0 4 L76 22 M8 6 L4 28 M18 8 L12 34 M28 11 L22 37 M38 13 L32 41 M48 16 L43 42 M58 18 L54 40 M18 8 L27 0 M30 11 L41 1 M43 14 L55 4 M56 18 L69 10 M67 21 L80 17"/></g><g fill="#c92639"><circle cx="13" cy="35" r="5"/><circle cx="22" cy="39" r="4"/><circle cx="39" cy="43" r="4"/></g><path d="M58 25 Q43 17 42 26 Q43 34 58 28 Q74 17 76 26 Q76 35 58 28 L51 46 L60 39 L67 46 L62 28" fill="#dfb447" stroke="#af8128" stroke-width="1"/></svg>';
       layer.append(corner);
     });
     document.body.append(layer);
+    const logo = document.querySelector('.brand-logo');
+    if (logo) {
+      const hat = document.createElement('span');
+      hat.className = 'a2z-christmas-hat';
+      hat.textContent = '🎅';
+      layer.append(hat);
+      const placeHat = () => {
+        const rect = logo.getBoundingClientRect();
+        hat.style.left = `${rect.left + rect.width * 0.35}px`;
+        hat.style.top = `${Math.max(2, rect.top - 10)}px`;
+      };
+      placeHat();
+      window.addEventListener('resize', placeHat, { passive: true });
+    }
+    if (document.body.dataset.userRole === 'student') {
+      const globe = document.createElement('span');
+      globe.className = 'a2z-christmas-globe';
+      globe.textContent = '🔮🎄';
+      layer.append(globe);
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const flightKey = `a2z-christmas-flight-${parts.year}-${parts.month}-${parts.day}`;
-    const fly = () => {
-      if (layer.hidden || reduced.matches || read(session, flightKey)) return;
+    const flightKey = `a2z-christmas-flight-visible-v2-${parts.year}-${parts.month}-${parts.day}`;
+    const fly = (replay = false) => {
+      if (layer.hidden || reduced.matches || (!replay && read(session, flightKey))) return;
+      layer.querySelectorAll('.a2z-christmas-sleigh').forEach(item => item.remove());
       write(session, flightKey, '1');
       const sleigh = document.createElement('span');
       sleigh.className = 'a2z-christmas-sleigh';
@@ -63,15 +84,37 @@
         button.setAttribute('aria-pressed', String(enabled));
         button.textContent = `Christmas effects: ${enabled ? 'on' : 'off'}`;
       });
-      if (enabled) fly();
+      if (enabled && !document.hidden) fly();
     };
+    const replayButtons = [...document.querySelectorAll('[data-christmas-replay]')];
+    replayButtons.forEach(button => {
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        if (layer.hidden) { write(local, preferenceKey, 'on'); apply(true); }
+        fly(true);
+      });
+    });
     apply(read(local, preferenceKey) !== 'off');
+    if (!layer.hidden) {
+      const greetingKey = `a2z-christmas-greeting-${parts.year}-${parts.month}-${parts.day}`;
+      if (!read(session, greetingKey)) {
+        write(session, greetingKey, '1');
+        const greeting = document.createElement('span');
+        greeting.className = 'a2z-christmas-greeting';
+        greeting.textContent = 'Merry Christmas, Team A2Z 🎄';
+        layer.append(greeting);
+        setTimeout(() => greeting.remove(), 4500);
+      }
+    }
     buttons.forEach(button => button.addEventListener('click', () => {
       const enabled = layer.hidden;
       write(local, preferenceKey, enabled ? 'on' : 'off');
       apply(enabled);
     }));
-    const pause = () => layer.classList.toggle('a2z-christmas-paused', document.hidden);
+    const pause = () => {
+      layer.classList.toggle('a2z-christmas-paused', document.hidden);
+      if (!document.hidden) fly();
+    };
     document.addEventListener('visibilitychange', pause);
     pause();
     // Listen only to existing success announcements; never intercept form saves.
@@ -82,7 +125,7 @@
         const text = announcer.textContent.trim();
         if (text === previous) return;
         previous = text;
-        if (layer.hidden || reduced.matches || !/appointment.*saved|saved.*appointment/i.test(text)) return;
+        if (layer.hidden || reduced.matches || !/^(?:appointment (?:added|updated|saved)\.|\d+ appointments created\.)$/i.test(text)) return;
         const sparkle = document.createElement('span');
         sparkle.className = 'a2z-christmas-sparkle';
         sparkle.textContent = '✨';
@@ -94,7 +137,7 @@
     const untilEnd = Date.parse(`${parts.year}-12-27T00:00:00+05:30`) - Date.now();
     setTimeout(() => {
       layer.remove();
-      buttons.forEach(button => { button.hidden = true; });
+      [...buttons, ...replayButtons].forEach(button => { button.hidden = true; });
     }, Math.max(0, untilEnd));
   } catch (error) {
     console.warn('Seasonal decorations unavailable.', error);
