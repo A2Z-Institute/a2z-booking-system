@@ -8,7 +8,6 @@
   <title>{% block title %}Scheduling{% endblock %} · A2Z Institute</title>
   <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='images/a2z-logo.jpg', v='20260813-2') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261113-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/christmas.css', v='20261222-2') }}">
   {% block head %}{% endblock %}
 </head>
 {% set signed_in = current_user.is_authenticated %}
@@ -138,7 +137,7 @@
 
   <div class="sr-only" aria-live="polite" aria-atomic="true" id="app-announcer"></div>
   <script src="{{ url_for('static', filename='js/app.js', v='20261130-1') }}" defer></script>
-  {% if signed_in %}<script src="{{ url_for('static', filename='js/christmas.js', v='20261222-2') }}" defer></script>{% endif %}
+  {% if signed_in %}<script src="{{ url_for('static', filename='js/christmas.js', v='20261222-3') }}" data-christmas-styles="{{ url_for('static', filename='css/christmas.css', v='20261222-3') }}" defer></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

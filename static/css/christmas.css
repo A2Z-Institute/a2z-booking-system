@@ -3,10 +3,10 @@
 .a2z-christmas-layer *{pointer-events:none!important}
 .a2z-christmas-layer[hidden]{display:none!important}
 .a2z-christmas-lights{position:absolute;top:0;left:0;right:0;height:14px;display:flex;justify-content:space-around}
-.a2z-christmas-bulb{width:7px;height:10px;border-radius:0 0 5px 5px;background:#c89a36;box-shadow:0 0 4px #e7bb5c;animation:a2z-christmas-glow 3s ease-in-out infinite alternate}
+.a2z-christmas-bulb{width:7px;height:10px;border-radius:0 0 5px 5px;background:#c89a36;box-shadow:0 0 4px #e7bb5c;animation:none}
 .a2z-christmas-bulb:nth-child(3n){background:#bd3545;animation-delay:1s}
 .a2z-christmas-bulb:nth-child(3n+1){background:#3c7d56;animation-delay:2s}
-.a2z-christmas-flake{position:absolute;top:-35px;color:#628ca9;text-shadow:0 1px 1px #fff,0 0 3px #fff;opacity:.78;line-height:1;animation:a2z-christmas-fall linear infinite;will-change:transform}
+.a2z-christmas-flake{position:absolute;top:-35px;color:#628ca9;text-shadow:0 1px 1px #fff;opacity:.78;line-height:1;animation:a2z-christmas-fall linear infinite;will-change:transform}
 .a2z-christmas-corner{position:absolute;top:0;width:78px;height:48px;opacity:.94}
 .a2z-christmas-corner svg{display:block;width:100%;height:100%}
 .a2z-christmas-corner-right svg{transform:scaleX(-1)}

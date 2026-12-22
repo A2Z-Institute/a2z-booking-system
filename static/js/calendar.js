@@ -2243,6 +2243,7 @@
         restoreHorizontalScroll = false;
       }
       openInitialClientEditor();
+      document.dispatchEvent(new Event("a2z:calendar-ready"));
       return true;
     } catch (error) {
       if (error.name === "AbortError") return false;

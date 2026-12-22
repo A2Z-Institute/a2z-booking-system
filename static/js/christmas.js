@@ -1,5 +1,12 @@
 (() => {
   'use strict';
+  const stylesUrl = document.currentScript?.dataset.christmasStyles;
+  let started = false;
+  const startDecorations = () => {
+    if (started) return;
+    started = true;
+    const idle = window.requestIdleCallback || (callback => window.setTimeout(callback, 0));
+    idle(() => {
   // Optional decoration: failure must never interrupt the booking application.
   try {
     const dateParts = new Intl.DateTimeFormat('en-GB', {
@@ -8,6 +15,14 @@
     const parts = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
     const active = parts.month === '12' && Number(parts.day) >= 22 && Number(parts.day) <= 26;
     if (!active) return;
+    let styleLink = null;
+    if (stylesUrl) {
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = stylesUrl;
+      styleLink = style;
+      document.head.append(style);
+    }
     const preferenceKey = 'a2z-christmas-effects';
     const read = (storage, key) => { try { return storage.getItem(key); } catch (_) { return null; } };
     const write = (storage, key, value) => { try { storage.setItem(key, value); } catch (_) { /* optional */ } };
@@ -20,17 +35,17 @@
     layer.setAttribute('inert', '');
     const lights = document.createElement('div');
     lights.className = 'a2z-christmas-lights';
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 28; i += 1) {
       const bulb = document.createElement('i');
       bulb.className = 'a2z-christmas-bulb';
       lights.append(bulb);
     }
     layer.append(lights);
-    for (let i = 0; i < 18; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const flake = document.createElement('span');
       flake.className = 'a2z-christmas-flake';
       flake.textContent = i % 3 ? '❄' : '❅';
-      flake.style.left = `${i * 5.7}%`;
+      flake.style.left = `${i * 10.5}%`;
       flake.style.fontSize = `${17 + (i % 4) * 2}px`;
       flake.style.animationDuration = `${16 + i % 7}s`;
       flake.style.animationDelay = `${-i * 1.7}s`;
@@ -43,6 +58,10 @@
       corner.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 55"><g stroke="#28563c" stroke-width="3" stroke-linecap="round"><path d="M0 4 L76 22 M8 6 L4 28 M18 8 L12 34 M28 11 L22 37 M38 13 L32 41 M48 16 L43 42 M58 18 L54 40 M18 8 L27 0 M30 11 L41 1 M43 14 L55 4 M56 18 L69 10 M67 21 L80 17"/></g><g fill="#c92639"><circle cx="13" cy="35" r="5"/><circle cx="22" cy="39" r="4"/><circle cx="39" cy="43" r="4"/></g><path d="M58 25 Q43 17 42 26 Q43 34 58 28 Q74 17 76 26 Q76 35 58 28 L51 46 L60 39 L67 46 L62 28" fill="#dfb447" stroke="#af8128" stroke-width="1"/></svg>';
       layer.append(corner);
     });
+    if (styleLink) {
+      layer.style.display = 'none';
+      styleLink.addEventListener('load', () => { layer.style.display = ''; }, { once: true });
+    }
     document.body.append(layer);
     const logo = document.querySelector('.brand-logo');
     if (logo) {
@@ -141,5 +160,14 @@
     }, Math.max(0, untilEnd));
   } catch (error) {
     console.warn('Seasonal decorations unavailable.', error);
+  }
+    });
+  };
+  if (document.querySelector('[data-calendar]')) {
+    document.addEventListener('a2z:calendar-ready', startDecorations, { once: true });
+  } else if (document.readyState === 'complete') {
+    startDecorations();
+  } else {
+    window.addEventListener('load', startDecorations, { once: true });
   }
 })();

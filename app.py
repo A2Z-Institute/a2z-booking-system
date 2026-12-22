@@ -4898,6 +4898,54 @@ def _ensure_default_lunch_breaks(
     target = start
     while target <= end:
         target_text = target.isoformat()
+        # Read each day's defaults once instead of issuing several queries
+        # for every instructor and break on each calendar refresh.
+        exceptions = {
+            (row["instructor_id"], row["break_kind"])
+            for row in conn.execute(
+                "SELECT instructor_id, break_kind FROM default_break_exceptions WHERE target_date = ?",
+                (target_text,),
+            ).fetchall()
+        }
+        lunch_exceptions = {
+            row["instructor_id"]
+            for row in conn.execute(
+                "SELECT instructor_id FROM default_lunch_exceptions WHERE target_date = ?",
+                (target_text,),
+            ).fetchall()
+        }
+        busy_by_instructor = {}
+        for row in conn.execute(
+            "SELECT instructor_id, start_time, end_time, reason FROM instructor_time_off WHERE target_date = ?",
+            (target_text,),
+        ).fetchall():
+            busy_by_instructor.setdefault(row["instructor_id"], []).append(dict(row))
+        bookings_by_instructor = {}
+        for row in conn.execute(
+            f"SELECT instructor_id, start_time, end_time FROM bookings WHERE target_date = ? AND validation_status IN ({active_placeholders})",
+            (target_text, *ACTIVE_BOOKING_STATUSES),
+        ).fetchall():
+            bookings_by_instructor.setdefault(row["instructor_id"], []).append(dict(row))
+        # A moved default retains its source reference. Include references
+        # outside this date so moving a break never recreates its old slot.
+        expected_sources = []
+        for current_instructor_id in instructor_ids:
+            expected_sources.extend(
+                f"{DEFAULT_BREAK_SOURCE_PREFIX}:{kind}:{current_instructor_id}:{target_text}"
+                for kind, *_ in DEFAULT_STAFF_BREAKS
+            )
+            expected_sources.append(_default_lunch_source(current_instructor_id, target))
+        existing_sources = set()
+        for offset in range(0, len(expected_sources), 500):
+            source_batch = expected_sources[offset:offset + 500]
+            source_placeholders = ",".join("?" for _ in source_batch)
+            existing_sources.update(
+                row["source_reference"]
+                for row in conn.execute(
+                    f"SELECT source_reference FROM instructor_time_off WHERE source_reference IN ({source_placeholders})",
+                    source_batch,
+                ).fetchall()
+            )
         for current_instructor_id in instructor_ids:
             for break_kind, title, break_start, break_end in DEFAULT_STAFF_BREAKS:
                 source_reference = (
@@ -4909,59 +4957,22 @@ def _ensure_default_lunch_breaks(
                     if break_kind == "lunch"
                     else source_reference
                 )
-                if conn.execute(
-                    """
-                    SELECT 1 FROM default_break_exceptions
-                    WHERE instructor_id = ? AND target_date = ? AND break_kind = ?
-                    """,
-                    (current_instructor_id, target_text, break_kind),
-                ).fetchone():
+                if (current_instructor_id, break_kind) in exceptions:
                     continue
-                # Preserve deletions recorded by older releases.
-                if break_kind == "lunch" and conn.execute(
-                    """
-                    SELECT 1 FROM default_lunch_exceptions
-                    WHERE instructor_id = ? AND target_date = ?
-                    """,
-                    (current_instructor_id, target_text),
-                ).fetchone():
+                if break_kind == "lunch" and current_instructor_id in lunch_exceptions:
                     continue
-                if conn.execute(
-                    """
-                    SELECT 1 FROM instructor_time_off
-                    WHERE source_reference IN (?, ?)
-                       OR (instructor_id = ? AND target_date = ?
-                           AND (lower(trim(reason)) = ?
-                                OR (start_time < ? AND end_time > ?)))
-                    LIMIT 1
-                    """,
-                    (
-                        source_reference,
-                        legacy_source_reference,
-                        current_instructor_id,
-                        target_text,
-                        title.lower(),
-                        break_end,
-                        break_start,
-                    ),
-                ).fetchone():
+                if source_reference in existing_sources or legacy_source_reference in existing_sources:
                     continue
-                if conn.execute(
-                    f"""
-                    SELECT 1 FROM bookings
-                    WHERE instructor_id = ? AND target_date = ?
-                      AND validation_status IN ({active_placeholders})
-                      AND start_time < ? AND end_time > ?
-                    LIMIT 1
-                    """,
-                    (
-                        current_instructor_id,
-                        target_text,
-                        *ACTIVE_BOOKING_STATUSES,
-                        break_end,
-                        break_start,
-                    ),
-                ).fetchone():
+                if any(
+                    str(row["reason"] or "").strip().lower() == title.lower()
+                    or (row["start_time"] < break_end and row["end_time"] > break_start)
+                    for row in busy_by_instructor.get(current_instructor_id, [])
+                ):
+                    continue
+                if any(
+                    row["start_time"] < break_end and row["end_time"] > break_start
+                    for row in bookings_by_instructor.get(current_instructor_id, [])
+                ):
                     continue
                 conn.execute(
                     """
@@ -4980,6 +4991,10 @@ def _ensure_default_lunch_breaks(
                         source_reference,
                     ),
                 )
+                existing_sources.add(source_reference)
+                busy_by_instructor.setdefault(current_instructor_id, []).append({
+                    "start_time": break_start, "end_time": break_end, "reason": title,
+                })
         target += timedelta(days=1)
 
 
