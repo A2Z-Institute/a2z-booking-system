@@ -4820,6 +4820,7 @@ def _calendar_busy_event(row):
         "lunch": "lunch",
         "tea break": "tea",
         "no booking": "no_booking",
+        "leave": "leave",
     }.get(reason.lower(), "busy")
     return {
         "type": "busy",
@@ -4833,7 +4834,7 @@ def _calendar_busy_event(row):
         "date": row["target_date"],
         "start_time": row["start_time"],
         "end_time": row["end_time"],
-        "status": "No Booking" if break_kind == "no_booking" else (
+        "status": "Leave" if break_kind == "leave" else "No Booking" if break_kind == "no_booking" else (
             "Break" if break_kind != "busy" else "Busy"
         ),
         "revision": row["calendar_revision"],
@@ -5467,9 +5468,10 @@ def api_calendar_create_busy_time():
             "lunch": "Lunch",
             "tea": "Tea Break",
             "no_booking": "No Booking",
+            "leave": "Leave",
         }
         if break_type not in {"busy", *break_titles}:
-            raise ValueError("Choose Breakfast, Lunch, Tea Break, No Booking, or Busy time.")
+            raise ValueError("Choose Breakfast, Lunch, Tea Break, Leave, No Booking, or Busy time.")
         title = (
             break_titles.get(break_type)
             or " ".join(str(payload.get("title") or "").split())[:120]
@@ -5506,7 +5508,7 @@ def api_calendar_create_busy_time():
                     occurrence_date,
                     start_minutes,
                     end_minutes,
-                    allow_standard_break_overlap=(break_type == "no_booking"),
+                    allow_standard_break_overlap=(break_type in {"no_booking", "leave"}),
                 )
                 time_off_id = conn.execute(
                     """
@@ -5631,9 +5633,10 @@ def api_calendar_update_busy_time(time_off_id):
                 "lunch": "Lunch",
                 "tea": "Tea Break",
                 "no_booking": "No Booking",
+                "leave": "Leave",
             }
             if break_type not in {"busy", *break_titles}:
-                raise ValueError("Choose Breakfast, Lunch, Tea Break, No Booking, or Busy time.")
+                raise ValueError("Choose Breakfast, Lunch, Tea Break, Leave, No Booking, or Busy time.")
             title_source = payload.get("title") if "title" in payload else existing["reason"]
             title = (
                 break_titles.get(break_type)
@@ -5671,7 +5674,7 @@ def api_calendar_update_busy_time(time_off_id):
                 start_minutes,
                 end_minutes,
                 exclude_id=time_off_id,
-                allow_standard_break_overlap=(break_type == "no_booking"),
+                allow_standard_break_overlap=(break_type in {"no_booking", "leave"}),
             )
             source_reference = existing["source_reference"]
             # A default break moved to another staff column/date must not be
