@@ -2530,7 +2530,7 @@
     const url = editing
       ? replaceId(calendar.dataset.busyUpdateUrlTemplate, bookingIdInput.value)
       : calendar.dataset.busyCreateUrl;
-    const send = () => fetch(url, {
+    const response = await fetch(url, {
       method: editing ? "PATCH" : "POST",
       headers: {
         Accept: "application/json",
@@ -2540,33 +2540,15 @@
       credentials: "same-origin",
       body: JSON.stringify(payload),
     });
-    let response = await send();
-    let data = await parseJson(response);
-    if (!response.ok && payload.break_type === "leave" && Array.isArray(data.leave_bookings)) {
-      const conflicts = data.leave_bookings;
-      const preview = conflicts.slice(0, 12).map(item => {
-        const [year, month, day] = item.date.split('-');
-        return `${day}/${month}/${year} ${formatClock(item.start_time)}–${formatClock(item.end_time)} · ${item.client}`;
-      }).join('\n');
-      const extra = conflicts.length > 12 ? `\n…and ${conflicts.length - 12} more.` : '';
-      const confirmed = window.confirm(
-        `Save leave and cancel ${conflicts.length} overlapping appointment(s)?\n\n${preview}${extra}\n\nCancelled records will remain in client history.`,
-      );
-      if (!confirmed) throw new Error("Leave was not saved. Existing appointments are unchanged.");
-      payload.leave_booking_confirmations = conflicts.map(item => ({ id: item.id, revision: item.revision }));
-      response = await send();
-      data = await parseJson(response);
-    }
+    const data = await parseJson(response);
     if (!response.ok) throw new Error(data.error || "The busy time could not be saved.");
     return {
-      message: payload.break_type === "leave"
-        ? `Leave saved.${data.cancelled_count ? ` ${data.cancelled_count} appointment(s) cancelled.` : ''}`
-        : editing ? "Busy time updated." : (
-          Number(data.created_count || 1) > 1
-            ? `${data.created_count} busy periods added.`
-            : "Busy time added."
-        ),
-      savedEvents: [...(data.events || (data.event ? [data.event] : [])), ...(data.cancelled_events || [])],
+      message: editing ? "Busy time updated." : (
+        Number(data.created_count || 1) > 1
+          ? `${data.created_count} busy periods added.`
+          : "Busy time added."
+      ),
+      savedEvents: data.events || (data.event ? [data.event] : []),
     };
   };
 

@@ -5408,6 +5408,7 @@ def _assert_busy_time_available(
     *,
     exclude_id=None,
     allow_standard_break_overlap=False,
+    allow_existing_appointments=False,
 ):
     active_placeholders = ",".join("?" for _ in ACTIVE_BOOKING_STATUSES)
     bookings = conn.execute(
@@ -5427,7 +5428,7 @@ def _assert_busy_time_available(
         occupied_end = _time_to_minutes(booking["end_time"]) + int(
             booking["buffer_after_minutes"] or 0
         )
-        if start_minutes < occupied_end and end_minutes > occupied_start:
+        if not allow_existing_appointments and start_minutes < occupied_end and end_minutes > occupied_start:
             raise AppointmentConflictError(
                 "That busy time overlaps the visible time of an existing appointment."
             )
@@ -5450,92 +5451,6 @@ def _assert_busy_time_available(
         ):
             continue
         raise AppointmentConflictError("That busy time overlaps another busy period.")
-
-
-class LeaveBookingConfirmationRequired(AppointmentConflictError):
-    def __init__(self, bookings):
-        super().__init__(
-            f"Leave overlaps {len(bookings)} active appointment(s). "
-            "Confirm cancellation of these appointments to save the leave."
-        )
-        self.bookings = bookings
-
-
-def _cancel_confirmed_leave_bookings(
-    conn, instructor_id, dates, start_minutes, end_minutes, confirmations
-):
-    """Cancel only the exact active bookings reviewed in the Leave prompt."""
-    target_dates = sorted(set(dates))
-    for target in target_dates:
-        _lock_instructor_day(conn, instructor_id, target)
-    placeholders = ",".join("?" for _ in target_dates)
-    status_placeholders = ",".join("?" for _ in ACTIVE_BOOKING_STATUSES)
-    lock_clause = " FOR UPDATE OF b" if postgres_url() else ""
-    rows = conn.execute(
-        f"""
-        SELECT b.id, b.calendar_revision, b.target_date, b.start_time,
-               b.end_time, b.validation_status, b.instructor_id, b.branch_id,
-               COALESCE(u.full_name, 'Client') AS student_name
-        FROM bookings b
-        LEFT JOIN users u ON u.id = b.student_user_id
-        WHERE b.instructor_id = ? AND b.target_date IN ({placeholders})
-          AND b.validation_status IN ({status_placeholders})
-          AND b.start_time < ? AND b.end_time > ?
-        ORDER BY b.target_date, b.start_time, b.id{lock_clause}
-        """,
-        (
-            instructor_id, *(target.isoformat() for target in target_dates),
-            *ACTIVE_BOOKING_STATUSES,
-            _minutes_to_time(end_minutes), _minutes_to_time(start_minutes),
-        ),
-    ).fetchall()
-    if not rows:
-        return []
-    snapshot = [
-        {
-            "id": row["id"], "revision": row["calendar_revision"],
-            "client": row["student_name"], "date": row["target_date"],
-            "start_time": row["start_time"], "end_time": row["end_time"],
-        }
-        for row in rows
-    ]
-    if confirmations is None:
-        raise LeaveBookingConfirmationRequired(snapshot)
-    if not isinstance(confirmations, list):
-        raise ValueError("Review overlapping appointments before saving leave.")
-    try:
-        confirmed = {(int(item["id"]), int(item["revision"])) for item in confirmations}
-    except (KeyError, TypeError, ValueError):
-        raise ValueError("Review overlapping appointments before saving leave.") from None
-    expected = {(row["id"], row["calendar_revision"]) for row in rows}
-    if confirmed != expected:
-        raise LeaveBookingConfirmationRequired(snapshot)
-    for row in rows:
-        _assert_past_appointment_edit_allowed(row)
-        cursor = conn.execute(
-            f"""
-            UPDATE bookings
-            SET validation_status = 'Cancelled', cancelled_at = CURRENT_TIMESTAMP,
-                calendar_revision = calendar_revision + 1,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND calendar_revision = ?
-              AND validation_status IN ({status_placeholders})
-            """,
-            (row["id"], row["calendar_revision"], *ACTIVE_BOOKING_STATUSES),
-        )
-        if cursor.rowcount != 1:
-            raise AppointmentConflictError(
-                "An appointment changed. Review the leave and try again."
-            )
-        _audit(
-            conn, "booking_cancelled", row["id"],
-            details={"reason": "instructor_leave", "instructor_id": instructor_id},
-        )
-        _queue_booking_notifications(conn, row["id"], "appointment_cancelled")
-    return [
-        _calendar_event(_booking_rows(conn, "b.id = ?", (row["id"],))[0])
-        for row in rows
-    ]
 
 
 @app.post("/api/calendar/busy-times")
@@ -5601,12 +5516,6 @@ def api_calendar_create_busy_time():
                 and instructor["branch_id"] != current_user.branch_id
             ):
                 abort(403)
-            cancelled_events = (
-                _cancel_confirmed_leave_bookings(
-                    conn, instructor_id, dates, start_minutes, end_minutes,
-                    payload.get("leave_booking_confirmations"),
-                ) if break_type == "leave" else []
-            )
             created = []
             for position, occurrence_date in enumerate(dates, start=1):
                 _assert_busy_time_available(
@@ -5616,6 +5525,7 @@ def api_calendar_create_busy_time():
                     start_minutes,
                     end_minutes,
                     allow_standard_break_overlap=(break_type in {"no_booking", "leave"}),
+                    allow_existing_appointments=(break_type == "leave"),
                 )
                 time_off_id = conn.execute(
                     """
@@ -5666,12 +5576,8 @@ def api_calendar_create_busy_time():
                 "event": created[0],
                 "events": created,
                 "created_count": len(created),
-                "cancelled_events": cancelled_events,
-                "cancelled_count": len(cancelled_events),
             }
         ), 201
-    except LeaveBookingConfirmationRequired as exc:
-        return jsonify({"error": str(exc), "leave_bookings": exc.bookings}), 409
     except AppointmentConflictError as exc:
         return jsonify({"error": str(exc)}), 409
     except (TypeError, ValueError) as exc:
@@ -5778,12 +5684,6 @@ def api_calendar_update_busy_time(time_off_id):
                 and instructor["branch_id"] != current_user.branch_id
             ):
                 abort(403)
-            cancelled_events = (
-                _cancel_confirmed_leave_bookings(
-                    conn, instructor_id, [target], start_minutes, end_minutes,
-                    payload.get("leave_booking_confirmations"),
-                ) if break_type == "leave" else []
-            )
             _assert_busy_time_available(
                 conn,
                 instructor_id,
@@ -5792,6 +5692,7 @@ def api_calendar_update_busy_time(time_off_id):
                 end_minutes,
                 exclude_id=time_off_id,
                 allow_standard_break_overlap=(break_type in {"no_booking", "leave"}),
+                allow_existing_appointments=(break_type == "leave"),
             )
             source_reference = existing["source_reference"]
             # A default break moved to another staff column/date must not be
@@ -5839,9 +5740,11 @@ def api_calendar_update_busy_time(time_off_id):
                 ),
             )
             if not cursor.rowcount:
-                raise AppointmentConflictError(
-                    "This busy time changed in another window. The calendar has been refreshed."
-                )
+                return jsonify(
+                    {
+                        "error": "This busy time changed in another window. The calendar has been refreshed."
+                    }
+                ), 409
             _audit(
                 conn,
                 "busy_time_updated",
@@ -5861,11 +5764,8 @@ def api_calendar_update_busy_time(time_off_id):
                 (time_off_id,),
             ).fetchone()
         return jsonify(
-            {"success": True, "event": _calendar_busy_event(dict(row)),
-             "cancelled_events": cancelled_events, "cancelled_count": len(cancelled_events)}
+            {"success": True, "event": _calendar_busy_event(dict(row))}
         )
-    except LeaveBookingConfirmationRequired as exc:
-        return jsonify({"error": str(exc), "leave_bookings": exc.bookings}), 409
     except AppointmentConflictError as exc:
         return jsonify({"error": str(exc)}), 409
     except (TypeError, ValueError) as exc:
