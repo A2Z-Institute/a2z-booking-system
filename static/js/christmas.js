@@ -86,9 +86,11 @@
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const flightKey = `a2z-christmas-flight-visible-v2-${parts.year}-${parts.month}-${parts.day}`;
     const fly = (replay = false) => {
-      if (layer.hidden || reduced.matches || (!replay && read(session, flightKey))) return;
+      if (layer.hidden || reduced.matches || (!replay && (!local || read(local, flightKey)))) return;
       layer.querySelectorAll('.a2z-christmas-sleigh').forEach(item => item.remove());
-      write(session, flightKey, '1');
+      write(local, flightKey, '1');
+      // If browser storage is unavailable, leave automatic flights off.
+      if (!replay && read(local, flightKey) !== '1') return;
       const sleigh = document.createElement('span');
       sleigh.className = 'a2z-christmas-sleigh';
       sleigh.textContent = '🦌 🛷🎅';
