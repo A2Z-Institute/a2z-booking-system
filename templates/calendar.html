@@ -479,7 +479,7 @@
                 <option value="no_booking">No Booking</option>
                 <option value="busy">Other event / busy time</option>
               </select>
-              <span class="field-hint">Use Leave for time off or No Booking for other unavailability. It blocks appointments but may overlap Breakfast, Lunch, or Tea Break. Administrators can drag or resize the named breaks directly on the calendar.</span>
+              <span class="field-hint">Use Leave for time off. If appointments overlap, you will be asked to confirm cancelling them. Use No Booking for other unavailability. It blocks appointments but may overlap Breakfast, Lunch, or Tea Break. Administrators can drag or resize the named breaks directly on the calendar.</span>
             </div>
             <div class="field field-span-2">
               <label for="busy-title">Title</label>
@@ -593,5 +593,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/calendar.js', v='20261222-1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/calendar.js', v='20261222-2') }}" defer></script>
 {% endblock %}
