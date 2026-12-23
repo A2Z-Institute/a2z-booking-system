@@ -102,7 +102,10 @@
       stopFlight();
       const sleigh = document.createElement('span');
       sleigh.className = 'a2z-christmas-sleigh';
-      sleigh.textContent = '🦌 🛷🎅';
+      const team = document.createElement('span');
+      team.className = 'a2z-christmas-sleigh-team';
+      team.textContent = '🦌 🛷🎅';
+      sleigh.append(team);
       currentSleigh = sleigh;
       layer.append(sleigh);
       // One ten-second pass followed by a three-second empty gap.
