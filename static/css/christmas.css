@@ -28,3 +28,12 @@
 
 /* Mirror the team only, leaving the flight direction and timing intact. */
 .a2z-christmas-sleigh-team{display:inline-block;transform:scaleX(-1)}
+
+/* Always reachable while scrolling, without changing the page layout. */
+.a2z-christmas-switch{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:61;display:inline-flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid #ccd9d3;border-radius:24px;background:#fff;color:#234b3b;font:600 12px/1.4 Arial,sans-serif;box-shadow:0 2px 8px #183b2826;cursor:pointer;touch-action:manipulation}
+.a2z-christmas-switch[hidden]{display:none!important}
+.a2z-christmas-switch:focus-visible{outline:3px solid #397dbe;outline-offset:3px}
+.a2z-christmas-switch-track{display:block;position:relative;width:32px;height:18px;border-radius:12px;background:#82938b}
+.a2z-christmas-switch-track::after{content:"";position:absolute;width:14px;height:14px;top:2px;left:2px;border-radius:50%;background:#fff}
+.a2z-christmas-switch[aria-checked="true"] .a2z-christmas-switch-track{background:#28714f}
+.a2z-christmas-switch[aria-checked="true"] .a2z-christmas-switch-track::after{transform:translateX(14px)}

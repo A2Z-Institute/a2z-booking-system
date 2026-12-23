@@ -121,12 +121,36 @@
       }, 10000);
     };
     const buttons = [...document.querySelectorAll('[data-christmas-toggle]')];
+    const effectSwitch = document.createElement('button');
+    effectSwitch.type = 'button';
+    effectSwitch.className = 'a2z-christmas-switch';
+    effectSwitch.setAttribute('role', 'switch');
+    effectSwitch.setAttribute('data-christmas-toggle', '');
+    effectSwitch.textContent = '🎄 Christmas';
+    const switchTrack = document.createElement('span');
+    switchTrack.className = 'a2z-christmas-switch-track';
+    switchTrack.setAttribute('aria-hidden', 'true');
+    effectSwitch.append(switchTrack);
+    // Keep the control outside the inert decoration layer so it remains usable.
+    effectSwitch.hidden = true;
+    document.body.append(effectSwitch);
+    buttons.push(effectSwitch);
+    if (styleLink) {
+      styleLink.addEventListener('load', () => { effectSwitch.hidden = false; }, { once: true });
+    }
     const apply = enabled => {
       layer.hidden = !enabled;
       buttons.forEach(button => {
-        button.hidden = false;
-        button.setAttribute('aria-pressed', String(enabled));
-        button.textContent = `Christmas effects: ${enabled ? 'on' : 'off'}`;
+        if (button === effectSwitch) {
+          button.hidden = Boolean(styleLink && layer.style.display === 'none');
+          button.setAttribute('aria-checked', String(enabled));
+          button.setAttribute('aria-label', `Christmas effects: ${enabled ? 'on' : 'off'}`);
+          button.title = `Turn Christmas effects ${enabled ? 'off' : 'on'}`;
+        } else {
+          button.hidden = false;
+          button.setAttribute('aria-pressed', String(enabled));
+          button.textContent = `Christmas effects: ${enabled ? 'on' : 'off'}`;
+        }
       });
       if (!enabled) stopFlight();
       else if (!document.hidden) fly();
@@ -189,6 +213,7 @@
       seasonEnded = true;
       stopFlight();
       layer.remove();
+      effectSwitch.remove();
       [...buttons, ...replayButtons].forEach(button => { button.hidden = true; });
     }, Math.max(0, untilEnd));
   } catch (error) {
