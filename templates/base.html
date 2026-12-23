@@ -137,7 +137,7 @@
 
   <div class="sr-only" aria-live="polite" aria-atomic="true" id="app-announcer"></div>
   <script src="{{ url_for('static', filename='js/app.js', v='20261130-1') }}" defer></script>
-  {% if signed_in %}<script src="{{ url_for('static', filename='js/christmas.js', v='20261223-1') }}" data-christmas-styles="{{ url_for('static', filename='css/christmas.css', v='20261222-3') }}" defer></script>{% endif %}
+  {% if signed_in %}<script src="{{ url_for('static', filename='js/christmas.js', v='20261223-2') }}" data-christmas-styles="{{ url_for('static', filename='css/christmas.css', v='20261222-3') }}" defer></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

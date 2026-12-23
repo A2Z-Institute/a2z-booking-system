@@ -84,21 +84,38 @@
       layer.append(globe);
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const flightKey = 'a2z-christmas-last-flight';
-    let lastFlight = 0;
+    let flightTimer = null;
+    let finishTimer = null;
+    let currentSleigh = null;
+    let seasonEnded = false;
+    const stopFlight = () => {
+      window.clearTimeout(flightTimer);
+      window.clearTimeout(finishTimer);
+      flightTimer = null;
+      finishTimer = null;
+      currentSleigh?.remove();
+      currentSleigh = null;
+    };
     const fly = (replay = false) => {
-      if (layer.hidden || document.hidden || reduced.matches) return;
-      const now = Date.now();
-      const previous = Math.max(lastFlight, Number(read(local, flightKey)) || 0);
-      if (!replay && now - previous < 60000) return;
-      layer.querySelectorAll('.a2z-christmas-sleigh').forEach(item => item.remove());
-      lastFlight = now;
-      write(local, flightKey, String(now));
+      if (seasonEnded || layer.hidden || document.hidden || reduced.matches) return;
+      if (!replay && (currentSleigh || flightTimer !== null)) return;
+      stopFlight();
       const sleigh = document.createElement('span');
       sleigh.className = 'a2z-christmas-sleigh';
       sleigh.textContent = '🦌 🛷🎅';
+      currentSleigh = sleigh;
       layer.append(sleigh);
-      setTimeout(() => sleigh.remove(), 10500);
+      // One ten-second pass followed by a three-second empty gap.
+      finishTimer = window.setTimeout(() => {
+        sleigh.remove();
+        currentSleigh = null;
+        finishTimer = null;
+        if (seasonEnded || layer.hidden || document.hidden || reduced.matches) return;
+        flightTimer = window.setTimeout(() => {
+          flightTimer = null;
+          fly();
+        }, 3000);
+      }, 10000);
     };
     const buttons = [...document.querySelectorAll('[data-christmas-toggle]')];
     const apply = enabled => {
@@ -108,7 +125,8 @@
         button.setAttribute('aria-pressed', String(enabled));
         button.textContent = `Christmas effects: ${enabled ? 'on' : 'off'}`;
       });
-      if (enabled && !document.hidden) fly();
+      if (!enabled) stopFlight();
+      else if (!document.hidden) fly();
     };
     const replayButtons = [...document.querySelectorAll('[data-christmas-replay]')];
     replayButtons.forEach(button => {
@@ -137,11 +155,15 @@
     }));
     const pause = () => {
       layer.classList.toggle('a2z-christmas-paused', document.hidden);
-      if (!document.hidden) fly();
+      if (document.hidden) stopFlight();
+      else fly();
     };
     document.addEventListener('visibilitychange', pause);
     pause();
-    const flightTimer = window.setInterval(() => fly(), 60000);
+    reduced.addEventListener?.('change', () => {
+      if (reduced.matches) stopFlight();
+      else fly();
+    });
     // Listen only to existing success announcements; never intercept form saves.
     const announcer = document.getElementById('app-announcer');
     if (announcer) {
@@ -161,7 +183,8 @@
     // End effects in long-lived calendar tabs when the seasonal window ends.
     const untilEnd = Date.parse(`${parts.year}-12-27T00:00:00+05:30`) - Date.now();
     setTimeout(() => {
-      window.clearInterval(flightTimer);
+      seasonEnded = true;
+      stopFlight();
       layer.remove();
       [...buttons, ...replayButtons].forEach(button => { button.hidden = true; });
     }, Math.max(0, untilEnd));
