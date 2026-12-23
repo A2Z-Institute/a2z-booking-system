@@ -84,13 +84,16 @@
       layer.append(globe);
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const flightKey = `a2z-christmas-flight-visible-v2-${parts.year}-${parts.month}-${parts.day}`;
+    const flightKey = 'a2z-christmas-last-flight';
+    let lastFlight = 0;
     const fly = (replay = false) => {
-      if (layer.hidden || reduced.matches || (!replay && (!local || read(local, flightKey)))) return;
+      if (layer.hidden || document.hidden || reduced.matches) return;
+      const now = Date.now();
+      const previous = Math.max(lastFlight, Number(read(local, flightKey)) || 0);
+      if (!replay && now - previous < 60000) return;
       layer.querySelectorAll('.a2z-christmas-sleigh').forEach(item => item.remove());
-      write(local, flightKey, '1');
-      // If browser storage is unavailable, leave automatic flights off.
-      if (!replay && read(local, flightKey) !== '1') return;
+      lastFlight = now;
+      write(local, flightKey, String(now));
       const sleigh = document.createElement('span');
       sleigh.className = 'a2z-christmas-sleigh';
       sleigh.textContent = '🦌 🛷🎅';
@@ -138,6 +141,7 @@
     };
     document.addEventListener('visibilitychange', pause);
     pause();
+    const flightTimer = window.setInterval(() => fly(), 60000);
     // Listen only to existing success announcements; never intercept form saves.
     const announcer = document.getElementById('app-announcer');
     if (announcer) {
@@ -157,6 +161,7 @@
     // End effects in long-lived calendar tabs when the seasonal window ends.
     const untilEnd = Date.parse(`${parts.year}-12-27T00:00:00+05:30`) - Date.now();
     setTimeout(() => {
+      window.clearInterval(flightTimer);
       layer.remove();
       [...buttons, ...replayButtons].forEach(button => { button.hidden = true; });
     }, Math.max(0, untilEnd));
